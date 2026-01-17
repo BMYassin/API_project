@@ -1,0 +1,71 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Account Settings{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1>Account Settings</h1>
+    <p class="subtitle">Manage your administrator account</p>
+</section>
+
+<div class="account-sections">
+    <!-- Change Password Section -->
+    <div class="account-section">
+        <h2>Change Password</h2>
+        <form id="password-form" class="admin-form">
+            <div class="form-group">
+                <label for="old-password">Current Password</label>
+                <input type="password" id="old-password" name="oldPassword" required 
+                       placeholder="Enter current password" autocomplete="current-password">
+            </div>
+            <div class="form-group">
+                <label for="new-password">New Password</label>
+                <input type="password" id="new-password" name="newPassword" required 
+                       placeholder="Enter new password" autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label for="confirm-password">Confirm New Password</label>
+                <input type="password" id="confirm-password" name="confirmPassword" required 
+                       placeholder="Confirm new password" autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn btn-primary" id="change-password-btn">
+                Change Password
+            </button>
+        </form>
+    </div>
+    
+    <!-- Danger Zone -->
+    <div class="account-section danger-zone">
+        <h2>Danger Zone</h2>
+        <div class="danger-content">
+            <div class="danger-info">
+                <h3>Delete Account</h3>
+                <p>Permanently delete your administrator account. This action cannot be undone.</p>
+            </div>
+            <button id="delete-account-btn" class="btn btn-danger">Delete My Account</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+        <h3>⚠️ Delete Account</h3>
+        <p>Are you sure you want to permanently delete your account?</p>
+        <p class="modal-warning">This action cannot be undone. You will be logged out immediately.</p>
+        <div class="form-group">
+            <label for="confirm-delete">Type "DELETE" to confirm:</label>
+            <input type="text" id="confirm-delete" placeholder="DELETE">
+        </div>
+        <div class="modal-actions">
+            <button id="delete-cancel" class="btn btn-secondary">Cancel</button>
+            <button id="delete-confirm" class="btn btn-danger" disabled>Delete Account</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_account.js') }}"></script>
+{% endblock %}

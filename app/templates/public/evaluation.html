@@ -1,0 +1,29 @@
+{% extends "public/base.html" %}
+
+{% block title %}Evaluation — Car Evaluation System{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <a href="#" id="back-link" class="back-link">&larr; Back to Vehicle</a>
+    <h1 id="eval-title">Loading...</h1>
+</section>
+
+<section class="evaluation-results" id="evaluation-container">
+    <div class="loading-indicator">
+        <p>Loading evaluation data...</p>
+    </div>
+</section>
+
+<div class="error-message" id="error-container" style="display: none;">
+    <h2>Error</h2>
+    <p id="error-message"></p>
+    <a href="{{ url_for('public.cars') }}" class="btn btn-secondary">Return to Catalog</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.CAR_ID = {{ car_id }};
+</script>
+<script src="{{ url_for('static', filename='js/evaluation.js') }}"></script>
+{% endblock %}

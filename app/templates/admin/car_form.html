@@ -1,0 +1,104 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if car_id %}Edit Car{% else %}Add New Car{% endif %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="page-header-content">
+        <div>
+            <h1>{% if car_id %}Edit Car{% else %}Add New Car{% endif %}</h1>
+            <p class="subtitle">{% if car_id %}Update vehicle information{% else %}Create a new vehicle entry{% endif %}</p>
+        </div>
+        <a href="{{ url_for('admin.cars_list') }}" class="btn btn-secondary">← Back to Cars</a>
+    </div>
+</section>
+
+<div class="form-container">
+    <form id="car-form" class="admin-form">
+        <input type="hidden" id="car-id" value="{{ car_id or '' }}">
+        
+        <div class="form-section">
+            <h3>Basic Information</h3>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="brand">Brand <span class="required">*</span></label>
+                    <input type="text" id="brand" name="brand" required placeholder="e.g., Toyota">
+                </div>
+                <div class="form-group">
+                    <label for="model">Model <span class="required">*</span></label>
+                    <input type="text" id="model" name="model" required placeholder="e.g., Camry">
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="year">Year <span class="required">*</span></label>
+                    <input type="number" id="year" name="year" required min="1900" max="2100" placeholder="e.g., 2024">
+                </div>
+                <div class="form-group">
+                    <label for="price">Price ($) <span class="required">*</span></label>
+                    <input type="number" id="price" name="price" required min="0" placeholder="e.g., 35000">
+                </div>
+            </div>
+        </div>
+        
+        <div class="form-section">
+            <h3>Specifications</h3>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="bodyType">Body Type <span class="required">*</span></label>
+                    <select id="bodyType" name="bodyType" required>
+                        <option value="">Select body type</option>
+                        <option value="sedan">Sedan</option>
+                        <option value="suv">SUV</option>
+                        <option value="hatchback">Hatchback</option>
+                        <option value="coupe">Coupe</option>
+                        <option value="truck">Truck</option>
+                        <option value="wagon">Wagon</option>
+                        <option value="van">Van</option>
+                        <option value="convertible">Convertible</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="engineType">Engine Type <span class="required">*</span></label>
+                    <select id="engineType" name="engineType" required>
+                        <option value="">Select engine type</option>
+                        <option value="gasoline">Gasoline</option>
+                        <option value="diesel">Diesel</option>
+                        <option value="hybrid">Hybrid</option>
+                        <option value="electric">Electric</option>
+                        <option value="plugin_hybrid">Plug-in Hybrid</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="horsepower">Horsepower (hp)</label>
+                    <input type="number" id="horsepower" name="horsepower" min="0" placeholder="e.g., 203">
+                </div>
+                <div class="form-group">
+                    <label for="torque">Torque (lb-ft)</label>
+                    <input type="number" id="torque" name="torque" min="0" placeholder="e.g., 184">
+                </div>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" onclick="window.location.href='{{ url_for('admin.cars_list') }}'">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+                {% if car_id %}Update Car{% else %}Create Car{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.CAR_ID = {{ car_id|tojson if car_id else 'null' }};
+</script>
+<script src="{{ url_for('static', filename='js/admin_cars.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Admin Console</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <h1>Admin Console</h1>
+                <p>Car Evaluation System</p>
+            </div>
+            
+            <div id="alert-container"></div>
+            
+            <form id="login-form" class="login-form">
+                <div class="form-group">
+                    <label for="username">Username or Email</label>
+                    <input type="text" id="username" name="username" required 
+                           placeholder="Enter username or email" autocomplete="username">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required 
+                           placeholder="Enter password" autocomplete="current-password">
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-block" id="login-btn">
+                    Sign In
+                </button>
+            </form>
+            
+            <div class="login-footer">
+                <a href="{{ url_for('public.cars') }}">← Back to Public Site</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script>
+        (function() {
+            'use strict';
+            
+            // Check for session expired message
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('reason') === 'expired') {
+                Auth.showAlert('Session expired, please log in again.', 'warning');
+            }
+            
+            // If already logged in, redirect to dashboard
+            if (Auth.isAuthenticated()) {
+                window.location.href = '/admin';
+                return;
+            }
+            
+            // Handle login form
+            document.getElementById('login-form').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value;
+                const loginBtn = document.getElementById('login-btn');
+                
+                if (!username || !password) {
+                    Auth.showAlert('Please enter both username and password.', 'error');
+                    return;
+                }
+                
+                loginBtn.disabled = true;
+                loginBtn.textContent = 'Signing in...';
+                
+                try {
+                    const response = await fetch('/api/v1/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ usernameOrEmail: username, password: password })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        Auth.setTokens(data.accessToken, data.refreshToken);
+                        window.location.href = '/admin';
+                    } else {
+                        Auth.showAlert(data.message || 'Invalid credentials', 'error');
+                    }
+                } catch (error) {
+                    Auth.showAlert('Network error. Please try again.', 'error');
+                } finally {
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = 'Sign In';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

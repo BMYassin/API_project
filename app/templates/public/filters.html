@@ -1,0 +1,109 @@
+{% extends "public/base.html" %}
+
+{% block title %}Filter Vehicles — Car Evaluation System{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1>Filter Vehicles</h1>
+    <p class="subtitle">Search vehicles by various criteria</p>
+</section>
+
+<section class="filters-panel">
+    <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="price">Price</button>
+        <button class="tab-btn" data-filter="body-type">Body Type</button>
+        <button class="tab-btn" data-filter="engine-type">Engine Type</button>
+        <button class="tab-btn" data-filter="performance">Performance Score</button>
+        <button class="tab-btn" data-filter="safety">Safety Score</button>
+        <button class="tab-btn" data-filter="total">Total Score</button>
+    </div>
+
+    <!-- Price Filter -->
+    <div class="filter-form" id="filter-price">
+        <h3>Filter by Price</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="min-price">Minimum Price ($)</label>
+                <input type="number" id="min-price" class="form-control" placeholder="e.g., 20000">
+            </div>
+            <div class="form-group">
+                <label for="max-price">Maximum Price ($)</label>
+                <input type="number" id="max-price" class="form-control" placeholder="e.g., 50000">
+            </div>
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="price">Apply Filter</button>
+    </div>
+
+    <!-- Body Type Filter -->
+    <div class="filter-form hidden" id="filter-body-type">
+        <h3>Filter by Body Type</h3>
+        <div class="form-group">
+            <label for="body-type-select">Body Type</label>
+            <select id="body-type-select" class="form-control">
+                <option value="">Loading...</option>
+            </select>
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="body-type">Apply Filter</button>
+    </div>
+
+    <!-- Engine Type Filter -->
+    <div class="filter-form hidden" id="filter-engine-type">
+        <h3>Filter by Engine Type</h3>
+        <div class="form-group">
+            <label for="engine-type-select">Engine Type</label>
+            <select id="engine-type-select" class="form-control">
+                <option value="">Loading...</option>
+            </select>
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="engine-type">Apply Filter</button>
+    </div>
+
+    <!-- Performance Score Filter -->
+    <div class="filter-form hidden" id="filter-performance">
+        <h3>Filter by Performance Score</h3>
+        <div class="form-group">
+            <label for="min-perf-score">Minimum Score (0 - 100)</label>
+            <input type="number" id="min-perf-score" class="form-control" 
+                   min="0" max="100" placeholder="e.g., 70">
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="performance-score">Apply Filter</button>
+    </div>
+
+    <!-- Safety Score Filter -->
+    <div class="filter-form hidden" id="filter-safety">
+        <h3>Filter by Safety Score</h3>
+        <div class="form-group">
+            <label for="min-safety-score">Minimum Score (0 - 100)</label>
+            <input type="number" id="min-safety-score" class="form-control" 
+                   min="0" max="100" placeholder="e.g., 70">
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="safety-score">Apply Filter</button>
+    </div>
+
+    <!-- Total Score Filter -->
+    <div class="filter-form hidden" id="filter-total">
+        <h3>Filter by Total Score</h3>
+        <div class="form-group">
+            <label for="min-total-score">Minimum Score (0 - 100)</label>
+            <input type="number" id="min-total-score" class="form-control" 
+                   min="0" max="100" placeholder="e.g., 70">
+        </div>
+        <button class="btn btn-primary filter-submit" data-endpoint="total-score">Apply Filter</button>
+    </div>
+</section>
+
+<section class="filter-results">
+    <div class="results-header">
+        <h2>Results</h2>
+        <span id="filter-results-count"></span>
+    </div>
+    <div class="cars-grid" id="filter-results-container">
+        <p class="placeholder-text">Select a filter and click "Apply Filter" to see results.</p>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog_images.js') }}"></script>
+<script src="{{ url_for('static', filename='js/filters.js') }}"></script>
+{% endblock %}

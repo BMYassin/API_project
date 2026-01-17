@@ -1,0 +1,140 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1>Dashboard</h1>
+    <p class="subtitle">Analytics overview of the vehicle dataset</p>
+</section>
+
+<!-- Summary Cards -->
+<section class="summary-cards" id="summary-cards">
+    <div class="summary-card">
+        <div class="summary-label">Total Vehicles</div>
+        <div class="summary-value" id="total-vehicles">—</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-label">Avg Performance</div>
+        <div class="summary-value" id="avg-performance">—</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-label">Avg Safety</div>
+        <div class="summary-value" id="avg-safety">—</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-label">Avg Total Score</div>
+        <div class="summary-value" id="avg-total">—</div>
+    </div>
+</section>
+
+<!-- Score Statistics -->
+<section class="dashboard-section">
+    <h2>Score Statistics</h2>
+    <div class="stats-grid" id="score-stats">
+        <div class="stats-card">
+            <h3>Performance Score</h3>
+            <div class="stats-row">
+                <span>Min:</span> <span id="perf-min">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Max:</span> <span id="perf-max">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Avg:</span> <span id="perf-avg">—</span>
+            </div>
+        </div>
+        <div class="stats-card">
+            <h3>Safety Score</h3>
+            <div class="stats-row">
+                <span>Min:</span> <span id="safety-min">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Max:</span> <span id="safety-max">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Avg:</span> <span id="safety-avg">—</span>
+            </div>
+        </div>
+        <div class="stats-card">
+            <h3>Total Score</h3>
+            <div class="stats-row">
+                <span>Min:</span> <span id="total-min">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Max:</span> <span id="total-max">—</span>
+            </div>
+            <div class="stats-row">
+                <span>Avg:</span> <span id="total-avg">—</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Distribution Charts -->
+<section class="dashboard-section">
+    <h2>Score Distributions</h2>
+    <div class="distributions-grid">
+        <div class="distribution-card">
+            <h3>Performance Score Distribution</h3>
+            <div class="bar-chart" id="perf-distribution">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+        <div class="distribution-card">
+            <h3>Safety Score Distribution</h3>
+            <div class="bar-chart" id="safety-distribution">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+        <div class="distribution-card">
+            <h3>Total Score Distribution</h3>
+            <div class="bar-chart" id="total-distribution">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Dataset Breakdown -->
+<section class="dashboard-section">
+    <h2>Dataset Breakdown</h2>
+    <div class="breakdown-grid">
+        <div class="breakdown-card">
+            <h3>By Body Type</h3>
+            <div id="body-type-breakdown" class="breakdown-list">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+        <div class="breakdown-card">
+            <h3>By Engine Type</h3>
+            <div id="engine-type-breakdown" class="breakdown-list">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Extremes -->
+<section class="dashboard-section">
+    <h2>Top & Bottom Performers</h2>
+    <div class="extremes-grid">
+        <div class="extremes-card">
+            <h3>🏆 Top Cars (by Total Score)</h3>
+            <div id="top-cars" class="extremes-list">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+        <div class="extremes-card">
+            <h3>⚠️ Bottom Cars (by Total Score)</h3>
+            <div id="bottom-cars" class="extremes-list">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_dashboard.js') }}"></script>
+{% endblock %}

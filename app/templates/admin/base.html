@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin Console{% endblock %} — Car Evaluation System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="admin-header">
+        <div class="header-container">
+            <div class="logo">
+                <a href="{{ url_for('admin.dashboard') }}">Admin Console</a>
+            </div>
+            <nav class="admin-nav" id="admin-nav">
+                <ul>
+                    <li><a href="{{ url_for('admin.dashboard') }}" class="nav-link">Dashboard</a></li>
+                    <li><a href="{{ url_for('admin.cars_list') }}" class="nav-link">Cars</a></li>
+                    <li><a href="{{ url_for('admin.account') }}" class="nav-link">Account</a></li>
+                    <li><a href="{{ url_for('admin.register_admin') }}" class="nav-link">Add Admin</a></li>
+                    <li><button id="logout-btn" class="btn btn-logout">Logout</button></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="admin-main">
+        <div class="container">
+            <!-- Alert container for messages -->
+            <div id="alert-container"></div>
+            
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer class="admin-footer">
+        <div class="container">
+            <p>&copy; 2026 Car Evaluation System — Admin Console</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin_api.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

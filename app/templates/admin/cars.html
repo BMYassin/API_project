@@ -1,0 +1,77 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Car Management{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="page-header-content">
+        <div>
+            <h1>Car Management</h1>
+            <p class="subtitle">Manage vehicles in the database</p>
+        </div>
+        <a href="{{ url_for('admin.car_new') }}" class="btn btn-primary">+ Add New Car</a>
+    </div>
+</section>
+
+<!-- Pagination Info -->
+<div class="table-controls">
+    <div class="pagination-info">
+        <span id="results-count">Loading...</span>
+    </div>
+    <div class="pagination-controls">
+        <button id="prev-btn" class="btn btn-secondary" disabled>Previous</button>
+        <span id="page-info">Page 1</span>
+        <button id="next-btn" class="btn btn-secondary">Next</button>
+    </div>
+</div>
+
+<!-- Cars Table -->
+<div class="table-container">
+    <table class="data-table" id="cars-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Brand</th>
+                <th>Model</th>
+                <th>Year</th>
+                <th>Body Type</th>
+                <th>Engine Type</th>
+                <th>Price</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="cars-tbody">
+            <tr>
+                <td colspan="8" class="loading-cell">Loading cars...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Bottom Pagination -->
+<div class="table-controls bottom">
+    <div class="pagination-controls">
+        <button id="prev-btn-bottom" class="btn btn-secondary" disabled>Previous</button>
+        <span id="page-info-bottom">Page 1</span>
+        <button id="next-btn-bottom" class="btn btn-secondary">Next</button>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+        <h3>Confirm Delete</h3>
+        <p>Are you sure you want to delete <strong id="delete-car-name"></strong>?</p>
+        <p class="modal-warning">This action cannot be undone.</p>
+        <div class="modal-actions">
+            <button id="delete-cancel" class="btn btn-secondary">Cancel</button>
+            <button id="delete-confirm" class="btn btn-danger">Delete</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_cars.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "public/base.html" %}
+
+{% block title %}Cars — Car Evaluation System{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1>Vehicle Catalog</h1>
+    <p class="subtitle">Browse and evaluate vehicles in our database</p>
+</section>
+
+<section class="cars-controls">
+    <div class="pagination-info">
+        <span id="results-count">Loading...</span>
+    </div>
+    <div class="sort-controls">
+        <label for="sort-select">Sort by:</label>
+        <select id="sort-select" class="sort-select">
+            <option value="">Default</option>
+            <option value="price_asc">Price (Low → High)</option>
+            <option value="price_desc">Price (High → Low)</option>
+        </select>
+    </div>
+    <div class="pagination-controls">
+        <button id="prev-btn" class="btn btn-secondary" disabled>Previous</button>
+        <span id="page-info">Page 1</span>
+        <button id="next-btn" class="btn btn-secondary">Next</button>
+    </div>
+</section>
+
+<section class="cars-grid" id="cars-container">
+    <div class="loading-indicator">
+        <p>Loading vehicles...</p>
+    </div>
+</section>
+
+<section class="cars-controls bottom">
+    <div class="pagination-controls">
+        <button id="prev-btn-bottom" class="btn btn-secondary" disabled>Previous</button>
+        <span id="page-info-bottom">Page 1</span>
+        <button id="next-btn-bottom" class="btn btn-secondary">Next</button>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog_images.js') }}"></script>
+<script src="{{ url_for('static', filename='js/cars.js') }}"></script>
+{% endblock %}

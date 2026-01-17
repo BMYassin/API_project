@@ -1,0 +1,1927 @@
+openapi: 3.0.3
+info:
+  title: Vehicle Evaluation & Comparison API
+  version: 1.0.0
+  description: |
+    A RESTful API for vehicle data management, performance and safety evaluation,
+    cohort-based normalization, and structured vehicle comparison.
+
+    ## Overview
+
+    This API provides comprehensive functionality for:
+    - **Vehicle Data Management**: CRUD operations for vehicle records
+    - **Performance Evaluation**: Cohort-based normalized scoring of vehicle performance metrics
+    - **Safety Evaluation**: Integration with NHTSA safety ratings and normalized scoring
+    - **Vehicle Comparison**: Weighted comparison of two vehicles with comparability analysis
+    - **Filtering**: Multiple filter criteria for vehicle discovery
+    - **Administrative Analytics**: Dataset overview and score distributions
+
+    ## Architecture
+
+    The API separates concerns into:
+    - **Public Endpoints**: Read-only access for consumers (no authentication required)
+    - **Protected Endpoints**: Administrative operations requiring JWT authentication
+
+    ## Evaluation Methodology
+
+    All evaluation scores are:
+    - Computed dynamically at request time
+    - Normalized against a cohort of comparable vehicles
+    - Not persisted (reproducible on each request)
+    - Scaled to 0-100 range
+
+    ## Authentication
+
+    Protected endpoints require a JWT Bearer token obtained via `/auth/login`.
+    Tokens expire after 15 minutes; use `/auth/refresh` to obtain new tokens.
+
+  contact:
+    name: API Support
+  license:
+    name: Academic Use Only
+
+servers:
+  - url: http://127.0.0.1:5000/api/v1
+    description: Local Development Server
+
+tags:
+  - name: Authentication
+    description: JWT-based authentication and account management
+  - name: Vehicles
+    description: Public vehicle data retrieval
+  - name: Evaluation
+    description: Dynamic vehicle performance and safety evaluation
+  - name: Comparison
+    description: Side-by-side vehicle comparison with weighted scoring
+  - name: Filters
+    description: Vehicle filtering by various criteria
+  - name: Metadata
+    description: Reference data for UI dropdowns and filters
+  - name: Admin - Vehicles
+    description: Protected vehicle CRUD operations
+  - name: Admin - Analytics
+    description: Protected dataset analytics and statistics
+  - name: Images
+    description: Vehicle image retrieval proxy
+
+security: []
+
+paths:
+  # ===========================================================================
+  # AUTHENTICATION ENDPOINTS
+  # ===========================================================================
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Authenticate administrator
+      description: |
+        Authenticates an administrator using username/email and password.
+        Returns JWT access and refresh tokens on successful authentication.
+
+        The access token expires after 15 minutes.
+        The refresh token expires after 7 days.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              usernameOrEmail: "admin"
+              password: "admin123"
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+              example:
+                accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                tokenType: "Bearer"
+                expiresIn: 900
+        '400':
+          description: Missing credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "missing_credentials"
+                message: "usernameOrEmail and password required"
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "invalid_credentials"
+                message: "Invalid credentials"
+
+  /auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: |
+        Exchanges a valid refresh token for a new access token and refresh token pair.
+        The old refresh token is revoked upon successful refresh.
+
+        The refresh token can be provided either:
+        - In the Authorization header as a Bearer token
+        - In the request body as `refreshToken`
+      operationId: refreshToken
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: The refresh token to exchange
+            example:
+              refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      responses:
+        '200':
+          description: Token refresh successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          description: Missing refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or revoked refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout and revoke tokens
+      description: |
+        Revokes the current access token and optionally the refresh token.
+        Both tokens are added to a blocklist and cannot be reused.
+      operationId: logout
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: Optional refresh token to also revoke
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: "logged out"
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/register-admin:
+    post:
+      tags:
+        - Authentication
+      summary: Register new administrator
+      description: |
+        Registers a new administrator account.
+
+        **Bootstrap Mode**: If no administrators exist in the system, the first
+        registration is allowed without authentication.
+
+        **Protected Mode**: Once at least one administrator exists, subsequent
+        registrations require a valid JWT token from an existing administrator.
+      operationId: registerAdmin
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAdminRequest'
+            example:
+              username: "newadmin"
+              email: "newadmin@example.com"
+              password: "securepassword123"
+      responses:
+        '201':
+          description: Administrator created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminResponse'
+              example:
+                id: 2
+                username: "newadmin"
+                email: "newadmin@example.com"
+        '400':
+          description: Missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Admin authentication required (non-bootstrap mode)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Username or email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/reset-password:
+    put:
+      tags:
+        - Authentication
+      summary: Change password
+      description: |
+        Changes the password for the currently authenticated administrator.
+        Requires the current password for verification.
+      operationId: resetPassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+            example:
+              oldPassword: "currentpassword"
+              newPassword: "newsecurepassword"
+      responses:
+        '200':
+          description: Password updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: "password updated"
+        '400':
+          description: Missing password fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid current password or missing token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/delete-account:
+    delete:
+      tags:
+        - Authentication
+      summary: Delete administrator account
+      description: |
+        Permanently deletes the currently authenticated administrator account.
+        All associated refresh tokens are revoked.
+
+        **Warning**: This action is irreversible.
+      operationId: deleteAccount
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Account deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: "deleted"
+        '400':
+          description: Deletion failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # VEHICLE ENDPOINTS (PUBLIC)
+  # ===========================================================================
+  /cars:
+    get:
+      tags:
+        - Vehicles
+      summary: List all vehicles
+      description: |
+        Returns a paginated list of vehicle summaries.
+
+        Supports optional sorting by price in ascending or descending order.
+        Default pagination returns 50 vehicles starting from offset 0.
+      operationId: listCars
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of vehicles to return (1-200)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          description: Number of vehicles to skip for pagination
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: sortBy
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            enum:
+              - price
+        - name: order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        '200':
+          description: List of vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+              example:
+                cars:
+                  - id: 1
+                    brand: "Toyota"
+                    model: "Camry"
+                    year: 2024
+                    price: 28000
+                    bodyType: "sedan"
+                    engineType: "gasoline"
+                  - id: 2
+                    brand: "Honda"
+                    model: "Accord"
+                    year: 2024
+                    price: 29500
+                    bodyType: "sedan"
+                    engineType: "hybrid"
+                total: 30
+                limit: 50
+                offset: 0
+        '400':
+          description: Invalid pagination or sorting parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/{id}:
+    get:
+      tags:
+        - Vehicles
+      summary: Get vehicle details
+      description: |
+        Returns full details for a single vehicle, including:
+        - Basic vehicle information
+        - Performance data (if available)
+        - Safety data from NHTSA (if available)
+      operationId: getCar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique vehicle identifier
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Vehicle details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarDetail'
+              example:
+                id: 1
+                brand: "Toyota"
+                model: "Camry"
+                year: 2024
+                price: 28000
+                bodyType: "sedan"
+                engineType: "gasoline"
+                horsepower: 203
+                torque: 184
+                performanceData:
+                  acceleration: 7.5
+                  topSpeed: 135
+                  fuelConsumption: 8.2
+                safetyData:
+                  overallRating: 5
+                  frontalRating: 5
+                  sideRating: 5
+                  rolloverRating: 4
+                  source: "NHTSA"
+                  fetchedAt: "2026-01-15T10:30:00"
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "car_not_found"
+                message: "Car not found"
+
+  # ===========================================================================
+  # EVALUATION ENDPOINT
+  # ===========================================================================
+  /cars/{id}/evaluation:
+    get:
+      tags:
+        - Evaluation
+      summary: Evaluate vehicle performance and safety
+      description: |
+        Computes normalized performance and safety scores for a vehicle.
+
+        ## Evaluation Methodology
+
+        **Performance Score** (0-100):
+        - Based on acceleration, top speed, and fuel consumption
+        - Normalized against a cohort of vehicles with the same body type
+        - Uses min-max normalization within the cohort
+
+        **Safety Score** (0-100):
+        - Based on NHTSA safety ratings (overall, frontal, side, rollover)
+        - Normalized to a 0-100 scale
+        - Returns 0 if no safety data is available
+
+        ## Important Notes
+
+        - Scores are computed dynamically and not persisted
+        - Results are reproducible given the same dataset state
+        - Warnings are returned when data is missing or incomplete
+      operationId: evaluateCar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique vehicle identifier
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Evaluation computed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResult'
+              example:
+                performanceScore: 72
+                safetyScore: 85
+                warnings: []
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Evaluation computation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # COMPARISON ENDPOINT
+  # ===========================================================================
+  /cars/compare:
+    get:
+      tags:
+        - Comparison
+      summary: Compare two vehicles
+      description: |
+        Performs a comprehensive comparison between two vehicles.
+
+        ## Comparison Process
+
+        1. Both vehicles are evaluated using the evaluation engine
+        2. Performance and safety scores are aggregated using provided weights
+        3. A winner is determined based on total scores
+        4. Comparability is assessed based on vehicle similarity
+
+        ## Weights
+
+        - Default weights: 50% performance, 50% safety
+        - Custom weights must be between 0 and 1
+        - Weights should sum to 1.0 (automatically normalized if not)
+
+        ## Comparability Levels
+
+        - **HIGH**: Vehicles are very similar (same body type, similar price/year)
+        - **MEDIUM**: Vehicles are reasonably comparable
+        - **LOW**: Vehicles differ significantly (comparison may be less meaningful)
+
+        ## Parameter Naming
+
+        Multiple naming conventions are accepted for compatibility:
+        - `carA` / `car1_id` / `car_a` for first vehicle
+        - `carB` / `car2_id` / `car_b` for second vehicle
+      operationId: compareCars
+      parameters:
+        - name: carA
+          in: query
+          required: true
+          description: ID of the first vehicle to compare
+          schema:
+            type: integer
+        - name: carB
+          in: query
+          required: true
+          description: ID of the second vehicle to compare
+          schema:
+            type: integer
+        - name: performanceWeight
+          in: query
+          required: false
+          description: Weight for performance score (0-1)
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 1
+            default: 0.5
+        - name: safetyWeight
+          in: query
+          required: false
+          description: Weight for safety score (0-1)
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            maximum: 1
+            default: 0.5
+      responses:
+        '200':
+          description: Comparison completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComparisonResult'
+              example:
+                carA:
+                  id: 1
+                  brand: "Toyota"
+                  model: "Camry"
+                  year: 2024
+                carB:
+                  id: 2
+                  brand: "Honda"
+                  model: "Accord"
+                  year: 2024
+                car1:
+                  id: 1
+                  brand: "Toyota"
+                  model: "Camry"
+                  year: 2024
+                  totalScore: 78
+                  performanceScore: 72
+                  safetyScore: 85
+                car2:
+                  id: 2
+                  brand: "Honda"
+                  model: "Accord"
+                  year: 2024
+                  totalScore: 81
+                  performanceScore: 75
+                  safetyScore: 88
+                totalScoreA: 78
+                totalScoreB: 81
+                winner: "car2"
+                delta: 3
+                comparabilityScore: 92
+                comparabilityLevel: "HIGH"
+                weights:
+                  performance: 0.5
+                  safety: 0.5
+                warnings: []
+        '400':
+          description: Missing or invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: One or both vehicles not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Comparison computation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # FILTER ENDPOINTS
+  # ===========================================================================
+  /cars/filter/price:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by price range
+      description: |
+        Returns vehicles within the specified price range.
+        Both minimum and maximum price are optional.
+      operationId: filterByPrice
+      parameters:
+        - name: minPrice
+          in: query
+          description: Minimum price (inclusive)
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          description: Maximum price (inclusive)
+          schema:
+            type: number
+        - name: limit
+          in: query
+          description: Maximum number of results
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          description: Number of results to skip
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Invalid price parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/filter/body-type:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by body type
+      description: |
+        Returns vehicles matching the specified body type.
+        Body type matching is case-insensitive.
+      operationId: filterByBodyType
+      parameters:
+        - name: bodyType
+          in: query
+          required: true
+          description: Body type to filter by
+          schema:
+            type: string
+            enum:
+              - sedan
+              - suv
+              - hatchback
+              - coupe
+              - truck
+              - wagon
+              - van
+              - convertible
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Missing bodyType parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/filter/engine-type:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by engine type
+      description: |
+        Returns vehicles matching the specified engine type.
+        Engine type matching is case-insensitive.
+      operationId: filterByEngineType
+      parameters:
+        - name: engineType
+          in: query
+          required: true
+          description: Engine type to filter by
+          schema:
+            type: string
+            enum:
+              - gasoline
+              - diesel
+              - hybrid
+              - electric
+              - plugin_hybrid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Missing engineType parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/filter/performance-score:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by minimum performance score
+      description: |
+        Returns vehicles with a performance score at or above the specified minimum.
+
+        **Note**: Performance scores are computed dynamically for each vehicle
+        during filtering, which may impact response time for large datasets.
+      operationId: filterByPerformanceScore
+      parameters:
+        - name: minScore
+          in: query
+          description: Minimum performance score (0-100)
+          schema:
+            type: number
+            minimum: 0
+            maximum: 100
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Invalid minScore parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/filter/safety-score:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by minimum safety score
+      description: |
+        Returns vehicles with a safety score at or above the specified minimum.
+
+        **Note**: Safety scores are computed dynamically for each vehicle
+        during filtering.
+      operationId: filterBySafetyScore
+      parameters:
+        - name: minScore
+          in: query
+          description: Minimum safety score (0-100)
+          schema:
+            type: number
+            minimum: 0
+            maximum: 100
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Invalid minScore parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/filter/total-score:
+    get:
+      tags:
+        - Filters
+      summary: Filter vehicles by minimum total score
+      description: |
+        Returns vehicles with a total score at or above the specified minimum.
+
+        Total score is computed using default weights (50% performance, 50% safety).
+        Custom weights are not supported for this filter endpoint.
+      operationId: filterByTotalScore
+      parameters:
+        - name: minScore
+          in: query
+          description: Minimum total score (0-100)
+          schema:
+            type: number
+            minimum: 0
+            maximum: 100
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Filtered vehicles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarListResponse'
+        '400':
+          description: Invalid minScore parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # METADATA ENDPOINT
+  # ===========================================================================
+  /meta/options:
+    get:
+      tags:
+        - Metadata
+      summary: Get filter and dropdown options
+      description: |
+        Returns reference data for populating UI dropdowns and filter controls.
+
+        Provides:
+        - All distinct body types in the dataset
+        - All distinct engine types in the dataset
+        - Price range (minimum and maximum)
+        - Year range (minimum and maximum)
+      operationId: getMetaOptions
+      responses:
+        '200':
+          description: Metadata retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetaOptions'
+              example:
+                bodyTypes:
+                  - "coupe"
+                  - "hatchback"
+                  - "sedan"
+                  - "suv"
+                  - "truck"
+                engineTypes:
+                  - "diesel"
+                  - "electric"
+                  - "gasoline"
+                  - "hybrid"
+                  - "plugin_hybrid"
+                minPrice: 22000
+                maxPrice: 85000
+                yearRange:
+                  min: 2022
+                  max: 2024
+
+  # ===========================================================================
+  # ADMIN - VEHICLE MANAGEMENT
+  # ===========================================================================
+  /cars/admin:
+    post:
+      tags:
+        - Admin - Vehicles
+      summary: Create a new vehicle
+      description: |
+        Creates a new vehicle record in the database.
+
+        **Required fields**: brand, model, year, price, bodyType, engineType
+        **Optional fields**: horsepower, torque
+
+        Performance and safety data must be added separately through seeding scripts.
+      operationId: createCar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CarCreateRequest'
+            example:
+              brand: "Tesla"
+              model: "Model 3"
+              year: 2024
+              price: 42000
+              bodyType: "sedan"
+              engineType: "electric"
+              horsepower: 283
+              torque: 317
+      responses:
+        '201':
+          description: Vehicle created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarSummary'
+        '400':
+          description: Invalid or missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized as administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cars/admin/{id}:
+    put:
+      tags:
+        - Admin - Vehicles
+      summary: Update an existing vehicle
+      description: |
+        Updates an existing vehicle record. Only provided fields are updated;
+        omitted fields retain their current values (partial update).
+      operationId: updateCar
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique vehicle identifier
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CarUpdateRequest'
+            example:
+              price: 43500
+              horsepower: 290
+      responses:
+        '200':
+          description: Vehicle updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarSummary'
+        '400':
+          description: Invalid field values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized as administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Admin - Vehicles
+      summary: Delete a vehicle
+      description: |
+        Permanently deletes a vehicle record and all associated data
+        (performance data, safety data).
+
+        **Warning**: This action is irreversible.
+      operationId: deleteCar
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique vehicle identifier
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Vehicle deleted successfully (no content)
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized as administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # ADMIN - ANALYTICS
+  # ===========================================================================
+  /admin/overview:
+    get:
+      tags:
+        - Admin - Analytics
+      summary: Get dataset analytics overview
+      description: |
+        Returns comprehensive analytics about the vehicle dataset.
+
+        ## Included Analytics
+
+        **Dataset Overview**:
+        - Total number of vehicles
+        - Breakdown by body type
+        - Breakdown by engine type
+
+        **Score Statistics**:
+        - Min, max, and average for performance scores
+        - Min, max, and average for safety scores
+        - Min, max, and average for total scores
+
+        **Score Distributions**:
+        - Count of vehicles in each score bracket (0-20, 21-40, 41-60, 61-80, 81-100)
+        - Distributions for performance, safety, and total scores
+
+        **Extremes**:
+        - Top 5 vehicles by total score
+        - Bottom 5 vehicles by total score
+
+        ## Important Notes
+
+        - All analytics are computed dynamically at request time
+        - No user tracking or personal data is involved
+        - Scores use default 50/50 weighting
+      operationId: getAdminOverview
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAnalyticsOverview'
+              example:
+                datasetOverview:
+                  totalVehicles: 30
+                  byBodyType:
+                    sedan: 10
+                    suv: 8
+                    hatchback: 5
+                    coupe: 4
+                    truck: 3
+                  byEngineType:
+                    gasoline: 15
+                    hybrid: 8
+                    electric: 4
+                    diesel: 3
+                scoreStatistics:
+                  performance:
+                    min: 35
+                    max: 92
+                    avg: 68
+                  safety:
+                    min: 45
+                    max: 95
+                    avg: 78
+                  total:
+                    min: 42
+                    max: 90
+                    avg: 73
+                scoreDistributions:
+                  performance:
+                    "0-20": 0
+                    "21-40": 3
+                    "41-60": 8
+                    "61-80": 12
+                    "81-100": 7
+                  safety:
+                    "0-20": 0
+                    "21-40": 1
+                    "41-60": 5
+                    "61-80": 10
+                    "81-100": 14
+                  total:
+                    "0-20": 0
+                    "21-40": 2
+                    "41-60": 6
+                    "61-80": 15
+                    "81-100": 7
+                extremes:
+                  topCars:
+                    - id: 15
+                      brand: "BMW"
+                      model: "M3"
+                      year: 2024
+                      totalScore: 90
+                  bottomCars:
+                    - id: 22
+                      brand: "Kia"
+                      model: "Rio"
+                      year: 2022
+                      totalScore: 42
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized as administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===========================================================================
+  # IMAGE PROXY
+  # ===========================================================================
+  /images/car:
+    get:
+      tags:
+        - Images
+      summary: Get vehicle image URL
+      description: |
+        Retrieves a vehicle image URL via a server-side proxy to the RapidAPI
+        Vehicle Images service.
+
+        This endpoint acts as a proxy to:
+        - Keep API keys secure (not exposed to client)
+        - Avoid CORS issues in browser requests
+        - Handle rate limiting gracefully
+
+        If the image cannot be retrieved (rate limit, not found, etc.),
+        the endpoint returns `imageUrl: null` with a 200 status code.
+      operationId: getCarImage
+      parameters:
+        - name: brand
+          in: query
+          required: true
+          description: Vehicle brand/make
+          schema:
+            type: string
+          example: "Toyota"
+        - name: model
+          in: query
+          required: true
+          description: Vehicle model
+          schema:
+            type: string
+          example: "Camry"
+        - name: year
+          in: query
+          required: true
+          description: Vehicle year (1900-2100)
+          schema:
+            type: integer
+          example: 2024
+      responses:
+        '200':
+          description: Image URL retrieved (or null if unavailable)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imageUrl:
+                    type: string
+                    nullable: true
+                    description: URL to the vehicle image, or null if unavailable
+              examples:
+                found:
+                  summary: Image found
+                  value:
+                    imageUrl: "https://images.example.com/toyota-camry-2024.jpg"
+                notFound:
+                  summary: Image not available
+                  value:
+                    imageUrl: null
+        '400':
+          description: Missing or invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+# =============================================================================
+# COMPONENT SCHEMAS
+# =============================================================================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from /auth/login
+
+  schemas:
+    # -------------------------------------------------------------------------
+    # Authentication Schemas
+    # -------------------------------------------------------------------------
+    LoginRequest:
+      type: object
+      required:
+        - usernameOrEmail
+        - password
+      properties:
+        usernameOrEmail:
+          type: string
+          description: Administrator username or email address
+        password:
+          type: string
+          format: password
+          description: Administrator password
+
+    AuthTokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token for API authentication
+        refreshToken:
+          type: string
+          description: JWT refresh token for obtaining new access tokens
+        tokenType:
+          type: string
+          enum:
+            - Bearer
+          description: Token type (always "Bearer")
+        expiresIn:
+          type: integer
+          description: Access token expiration time in seconds
+
+    RegisterAdminRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: Unique administrator username
+        email:
+          type: string
+          format: email
+          description: Administrator email address (optional)
+        password:
+          type: string
+          format: password
+          description: Administrator password
+
+    ResetPasswordRequest:
+      type: object
+      required:
+        - oldPassword
+        - newPassword
+      properties:
+        oldPassword:
+          type: string
+          format: password
+          description: Current password for verification
+        newPassword:
+          type: string
+          format: password
+          description: New password to set
+
+    AdminResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Unique administrator identifier
+        username:
+          type: string
+          description: Administrator username
+        email:
+          type: string
+          nullable: true
+          description: Administrator email address
+
+    # -------------------------------------------------------------------------
+    # Vehicle Schemas
+    # -------------------------------------------------------------------------
+    CarSummary:
+      type: object
+      description: Abbreviated vehicle information for list views
+      properties:
+        id:
+          type: integer
+          description: Unique vehicle identifier
+        brand:
+          type: string
+          description: Vehicle manufacturer
+        model:
+          type: string
+          description: Vehicle model name
+        year:
+          type: integer
+          description: Model year
+        price:
+          type: integer
+          description: Vehicle price in USD
+        bodyType:
+          type: string
+          description: Vehicle body type
+          enum:
+            - sedan
+            - suv
+            - hatchback
+            - coupe
+            - truck
+            - wagon
+            - van
+            - convertible
+        engineType:
+          type: string
+          description: Engine/powertrain type
+          enum:
+            - gasoline
+            - diesel
+            - hybrid
+            - electric
+            - plugin_hybrid
+
+    CarDetail:
+      type: object
+      description: Complete vehicle information including related data
+      allOf:
+        - $ref: '#/components/schemas/CarSummary'
+        - type: object
+          properties:
+            horsepower:
+              type: integer
+              nullable: true
+              description: Engine horsepower
+            torque:
+              type: integer
+              nullable: true
+              description: Engine torque in lb-ft
+            performanceData:
+              $ref: '#/components/schemas/PerformanceData'
+            safetyData:
+              $ref: '#/components/schemas/SafetyData'
+
+    PerformanceData:
+      type: object
+      nullable: true
+      description: Vehicle performance metrics
+      properties:
+        acceleration:
+          type: number
+          format: float
+          description: 0-60 mph acceleration time in seconds
+        topSpeed:
+          type: integer
+          description: Maximum speed in mph
+        fuelConsumption:
+          type: number
+          format: float
+          description: Fuel consumption in L/100km (or equivalent for EVs)
+
+    SafetyData:
+      type: object
+      nullable: true
+      description: NHTSA safety ratings
+      properties:
+        overallRating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Overall safety rating (1-5 stars)
+        frontalRating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Frontal crash test rating (1-5 stars)
+        sideRating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Side crash test rating (1-5 stars)
+        rolloverRating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Rollover resistance rating (1-5 stars)
+        source:
+          type: string
+          description: Data source identifier
+        fetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when safety data was retrieved
+
+    CarListResponse:
+      type: object
+      description: Paginated list of vehicles
+      properties:
+        cars:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarSummary'
+        total:
+          type: integer
+          description: Total number of vehicles matching criteria
+        limit:
+          type: integer
+          description: Maximum results per page
+        offset:
+          type: integer
+          description: Number of results skipped
+
+    CarCreateRequest:
+      type: object
+      required:
+        - brand
+        - model
+        - year
+        - price
+        - bodyType
+        - engineType
+      properties:
+        brand:
+          type: string
+          description: Vehicle manufacturer
+        model:
+          type: string
+          description: Vehicle model name
+        year:
+          type: integer
+          description: Model year
+        price:
+          type: integer
+          description: Vehicle price in USD
+        bodyType:
+          type: string
+          enum:
+            - sedan
+            - suv
+            - hatchback
+            - coupe
+            - truck
+            - wagon
+            - van
+            - convertible
+        engineType:
+          type: string
+          enum:
+            - gasoline
+            - diesel
+            - hybrid
+            - electric
+            - plugin_hybrid
+        horsepower:
+          type: integer
+          nullable: true
+          description: Engine horsepower (optional)
+        torque:
+          type: integer
+          nullable: true
+          description: Engine torque in lb-ft (optional)
+
+    CarUpdateRequest:
+      type: object
+      description: Partial update request (all fields optional)
+      properties:
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        price:
+          type: integer
+        bodyType:
+          type: string
+          enum:
+            - sedan
+            - suv
+            - hatchback
+            - coupe
+            - truck
+            - wagon
+            - van
+            - convertible
+        engineType:
+          type: string
+          enum:
+            - gasoline
+            - diesel
+            - hybrid
+            - electric
+            - plugin_hybrid
+        horsepower:
+          type: integer
+          nullable: true
+        torque:
+          type: integer
+          nullable: true
+
+    # -------------------------------------------------------------------------
+    # Evaluation & Comparison Schemas
+    # -------------------------------------------------------------------------
+    EvaluationResult:
+      type: object
+      description: Computed evaluation scores for a vehicle
+      properties:
+        performanceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Normalized performance score (0-100)
+        safetyScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Normalized safety score (0-100)
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+          description: Warnings about data quality or computation issues
+
+    ComparisonResult:
+      type: object
+      description: Complete comparison result between two vehicles
+      properties:
+        carA:
+          $ref: '#/components/schemas/CarComparisonSummary'
+        carB:
+          $ref: '#/components/schemas/CarComparisonSummary'
+        car1:
+          $ref: '#/components/schemas/CarComparisonDetail'
+        car2:
+          $ref: '#/components/schemas/CarComparisonDetail'
+        totalScoreA:
+          type: integer
+          description: Total weighted score for vehicle A
+        totalScoreB:
+          type: integer
+          description: Total weighted score for vehicle B
+        winner:
+          type: string
+          enum:
+            - car1
+            - car2
+            - draw
+            - A
+            - B
+            - TIE
+          description: Comparison winner identifier
+        delta:
+          type: number
+          description: Absolute score difference between vehicles
+        comparabilityScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: How comparable the two vehicles are (0-100)
+        comparabilityLevel:
+          type: string
+          enum:
+            - HIGH
+            - MEDIUM
+            - LOW
+          description: Categorical comparability assessment
+        weights:
+          type: object
+          properties:
+            performance:
+              type: number
+              description: Weight applied to performance score
+            safety:
+              type: number
+              description: Weight applied to safety score
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+
+    CarComparisonSummary:
+      type: object
+      description: Basic vehicle info for comparison display
+      properties:
+        id:
+          type: integer
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+
+    CarComparisonDetail:
+      type: object
+      description: Vehicle with computed scores for comparison
+      allOf:
+        - $ref: '#/components/schemas/CarComparisonSummary'
+        - type: object
+          properties:
+            totalScore:
+              type: integer
+              description: Total weighted score
+            performanceScore:
+              type: integer
+              description: Performance score component
+            safetyScore:
+              type: integer
+              description: Safety score component
+
+    Warning:
+      type: object
+      description: Warning message about data quality or computation
+      properties:
+        code:
+          type: string
+          description: Machine-readable warning code
+        message:
+          type: string
+          description: Human-readable warning description
+
+    # -------------------------------------------------------------------------
+    # Metadata Schemas
+    # -------------------------------------------------------------------------
+    MetaOptions:
+      type: object
+      description: Reference data for UI controls
+      properties:
+        bodyTypes:
+          type: array
+          items:
+            type: string
+          description: All distinct body types in the dataset
+        engineTypes:
+          type: array
+          items:
+            type: string
+          description: All distinct engine types in the dataset
+        minPrice:
+          type: integer
+          nullable: true
+          description: Lowest vehicle price in the dataset
+        maxPrice:
+          type: integer
+          nullable: true
+          description: Highest vehicle price in the dataset
+        yearRange:
+          type: object
+          nullable: true
+          properties:
+            min:
+              type: integer
+              description: Earliest model year
+            max:
+              type: integer
+              description: Latest model year
+
+    # -------------------------------------------------------------------------
+    # Admin Analytics Schemas
+    # -------------------------------------------------------------------------
+    AdminAnalyticsOverview:
+      type: object
+      description: Comprehensive dataset analytics
+      properties:
+        datasetOverview:
+          type: object
+          properties:
+            totalVehicles:
+              type: integer
+              description: Total number of vehicles in database
+            byBodyType:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Vehicle count by body type
+            byEngineType:
+              type: object
+              additionalProperties:
+                type: integer
+              description: Vehicle count by engine type
+        scoreStatistics:
+          type: object
+          properties:
+            performance:
+              $ref: '#/components/schemas/ScoreStatistics'
+            safety:
+              $ref: '#/components/schemas/ScoreStatistics'
+            total:
+              $ref: '#/components/schemas/ScoreStatistics'
+        scoreDistributions:
+          type: object
+          properties:
+            performance:
+              $ref: '#/components/schemas/ScoreDistribution'
+            safety:
+              $ref: '#/components/schemas/ScoreDistribution'
+            total:
+              $ref: '#/components/schemas/ScoreDistribution'
+        extremes:
+          type: object
+          properties:
+            topCars:
+              type: array
+              items:
+                $ref: '#/components/schemas/RankedCar'
+              description: Top performing vehicles
+            bottomCars:
+              type: array
+              items:
+                $ref: '#/components/schemas/RankedCar'
+              description: Lowest performing vehicles
+
+    ScoreStatistics:
+      type: object
+      description: Statistical summary of scores
+      properties:
+        min:
+          type: integer
+          description: Minimum score
+        max:
+          type: integer
+          description: Maximum score
+        avg:
+          type: integer
+          description: Average score (rounded)
+
+    ScoreDistribution:
+      type: object
+      description: Score distribution across brackets
+      properties:
+        "0-20":
+          type: integer
+        "21-40":
+          type: integer
+        "41-60":
+          type: integer
+        "61-80":
+          type: integer
+        "81-100":
+          type: integer
+
+    RankedCar:
+      type: object
+      description: Vehicle with ranking score
+      properties:
+        id:
+          type: integer
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        totalScore:
+          type: integer
+          description: Total weighted score
+
+    # -------------------------------------------------------------------------
+    # Error Schema
+    # -------------------------------------------------------------------------
+    ErrorResponse:
+      type: object
+      description: Standard error response format
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Machine-readable error code
+        message:
+          type: string
+          description: Human-readable error description
